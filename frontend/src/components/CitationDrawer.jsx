@@ -116,10 +116,10 @@ export default function CitationDrawer({ pmid, article, onClose }) {
             <ShieldCheck size={16} />
             <span>Extracted Evidence Profile</span>
           </h4>
-          
+
           <div style={{
             display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
             gap: '0.75rem',
             marginBottom: '1rem'
           }}>
@@ -132,6 +132,22 @@ export default function CitationDrawer({ pmid, article, onClose }) {
               <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', display: 'block' }}>Evidence Strength</span>
               <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--emerald-bright)' }}>{article.evidence_strength}</span>
             </div>
+
+            <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', display: 'block' }}>Neural Match</span>
+              <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--cyan-bright)', fontFamily: 'JetBrains Mono' }}>
+                {article.cross_encoder_score !== undefined && article.cross_encoder_score !== null ? `${Math.round(article.cross_encoder_score * 100)}%` : 'N/A'}
+              </span>
+            </div>
+
+            {article.raw_cross_encoder_logit !== undefined && article.raw_cross_encoder_logit !== null && (
+              <div style={{ background: 'rgba(255, 255, 255, 0.03)', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', display: 'block' }}>Raw Logit</span>
+                <span style={{ fontSize: '0.9rem', fontWeight: 600, color: '#a5b4fc', fontFamily: 'JetBrains Mono' }}>
+                  {article.raw_cross_encoder_logit > 0 ? `+${article.raw_cross_encoder_logit.toFixed(2)}` : article.raw_cross_encoder_logit.toFixed(2)}
+                </span>
+              </div>
+            )}
           </div>
 
           {article.key_findings && (

@@ -37,7 +37,7 @@ BIOMEDICAL_MESH_MAP: Dict[str, Dict[str, List[str]]] = {
         "mesh": "Sodium-Glucose Transporter 2 Inhibitors",
         "synonyms": ["SGLT2 inhibitors", "SGLT-2", "gliflozins", "empagliflozin", "dapagliflozin"]
     },
-    
+
     # Cardiovascular & Renal
     "heart failure": {
         "mesh": "Heart Failure",
@@ -115,9 +115,22 @@ BIOMEDICAL_MESH_MAP: Dict[str, Dict[str, List[str]]] = {
         "mesh": "Crohn Disease",
         "synonyms": ["Crohn's disease", "inflammatory bowel disease", "IBD"]
     },
-    "ulcerative colitis": {
-        "mesh": "Colitis, Ulcerative",
-        "synonyms": ["UC", "inflammatory bowel disease", "IBD"]
+    # Additional Clinical & Pharmacology Topics
+    "creatine": {
+        "mesh": "Creatine",
+        "synonyms": ["creatine", "creatine supplementation", "creatine monohydrate"]
+    },
+    "kidney failure": {
+        "mesh": "Renal Insufficiency",
+        "synonyms": ["kidney failure", "renal failure", "renal dysfunction", "kidney damage", "nephrotoxicity"]
+    },
+    "antibiotic resistance": {
+        "mesh": "Drug Resistance, Bacterial",
+        "synonyms": ["antibiotic resistance", "antimicrobial resistance", "AMR", "bacterial drug resistance", "multidrug resistance"]
+    },
+    "antibiotics": {
+        "mesh": "Anti-Bacterial Agents",
+        "synonyms": ["antibiotics", "antibacterial agents", "antimicrobials"]
     }
 }
 
@@ -126,18 +139,18 @@ class QueryParser:
     Parses natural language biomedical questions into structured clinical entities,
     maps them to MeSH terms and synonyms, and compiles an optimal PubMed E-search query.
     """
-    
+
     @classmethod
     def parse_query(cls, raw_query: str) -> BiomedicalConcept:
         cleaned = raw_query.strip()
         lower_query = cleaned.lower()
-        
+
         matched_mesh_terms: List[str] = []
         all_synonym_groups: List[List[str]] = []
         conditions: List[str] = []
         interventions: List[str] = []
         outcomes: List[str] = []
-        
+
         # Match predefined biomedical entities
         for key, data in BIOMEDICAL_MESH_MAP.items():
             pattern = r'\b' + re.escape(key) + r'\b'
@@ -145,23 +158,23 @@ class QueryParser:
                 mesh_term = data["mesh"]
                 if mesh_term not in matched_mesh_terms:
                     matched_mesh_terms.append(mesh_term)
-                
+
                 # Build group of key + synonyms
                 group = list(set([key] + data.get("synonyms", [])))
                 all_synonym_groups.append(group)
-                
+
                 # Simple heuristic categorization
-                if any(x in key for x in ["cancer", "nash", "nafld", "diabetes", "failure", "disease", "nephropathy", "hypertension", "fibrillation", "alzheimer", "parkinson", "crohn", "colitis", "ckd", "nsclc", "tnbc"]):
+                if any(x in key for x in ["cancer", "nash", "nafld", "diabetes", "failure", "disease", "nephropathy", "hypertension", "fibrillation", "alzheimer", "parkinson", "crohn", "colitis", "ckd", "nsclc", "tnbc", "resistance"]):
                     conditions.append(data["mesh"])
                 else:
                     interventions.append(data["mesh"])
-        
+
         # Outcome keywords
-        outcome_keywords = ["mortality", "survival", "efficacy", "safety", "adverse events", "remission", "hba1c", "ejection fraction", "fibrosis", "progression", "hospitalization"]
+        outcome_keywords = ["mortality", "survival", "efficacy", "safety", "adverse events", "remission", "hba1c", "ejection fraction", "fibrosis", "progression", "hospitalization", "toxicity", "nephrotoxicity"]
         for ok in outcome_keywords:
             if ok in lower_query:
                 outcomes.append(ok)
-                
+
         # Build expanded boolean query for PubMed E-Utilities
         expanded_clauses = []
         if all_synonym_groups:
@@ -171,11 +184,16 @@ class QueryParser:
                     clean_term = term.replace('"', '')
                     clause_terms.append(f'"{clean_term}"[Title/Abstract]')
                 expanded_clauses.append(f"({' OR '.join(clause_terms)})")
-        
+
         # If no specific dictionary match, generate clean search tokens
         if not expanded_clauses:
-            # Remove common question words
-            stopwords = {"what", "is", "the", "effect", "effects", "efficacy", "of", "in", "on", "for", "with", "and", "or", "versus", "vs", "between", "how", "does", "do", "patients", "treatment"}
+            # Remove common question and relation words to avoid over-constraining PubMed search
+            stopwords = {
+                "what", "is", "the", "effect", "effects", "efficacy", "of", "in", "on", "for",
+                "with", "and", "or", "versus", "vs", "between", "how", "does", "do", "patients",
+                "treatment", "cause", "causes", "causing", "lead", "leads", "impact", "impacts",
+                "affect", "affects", "role", "mechanism", "mechanisms", "overview", "study", "studies", "are"
+            }
             words = [w for w in re.findall(r'\b[A-Za-z0-9\-_]{2,}\b', cleaned) if w.lower() not in stopwords]
             if words:
                 expanded_query = " AND ".join([f'"{w}"[Title/Abstract]' for w in words[:6]])
@@ -183,7 +201,7 @@ class QueryParser:
                 expanded_query = f'"{cleaned}"[Title/Abstract]'
         else:
             expanded_query = " AND ".join(expanded_clauses)
-            
+
         return BiomedicalConcept(
             raw_query=cleaned,
             disease_conditions=list(set(conditions)),

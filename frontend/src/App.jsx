@@ -297,7 +297,7 @@ export default function App() {
         color: 'var(--text-muted)',
         marginTop: '3rem'
       }}>
-        <p>MedScope 2.0 • Biomedical GenAI Research Assistant • Grounded in NCBI PubMed & MedCPT Neural Architecture</p>
+        <p>MedScope 2.0 â€¢ Biomedical GenAI Research Assistant â€¢ Grounded in NCBI PubMed & MedCPT Neural Architecture</p>
       </footer>
     </div>
   );

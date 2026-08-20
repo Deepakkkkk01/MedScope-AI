@@ -29,11 +29,12 @@ class PubMedArticle(BaseModel):
     mesh_terms: List[str] = []
     pub_types: List[str] = []
     url: str = ""
-    
+
     # Retrieval and Reranking metrics
     bi_encoder_score: Optional[float] = None
-    cross_encoder_score: Optional[float] = None
-    
+    raw_cross_encoder_logit: Optional[float] = Field(default=None, description="Raw uncalibrated MedCPT Cross-Encoder logit")
+    cross_encoder_score: Optional[float] = Field(default=None, description="Calibrated display relevance score in [0.0, 1.0] (NOT a probability)")
+
     # Structured evidence extraction
     study_design: str = "Observational / Clinical Study"
     sample_size: Optional[str] = None
@@ -51,6 +52,7 @@ class CitationDetail(BaseModel):
     url: str
     study_design: str
     evidence_snippet: str
+    raw_cross_encoder_logit: Optional[float] = None
     cross_encoder_score: Optional[float] = None
 
 class PipelineMetrics(BaseModel):
@@ -62,7 +64,10 @@ class PipelineMetrics(BaseModel):
     synthesis_ms: float = 0.0
     total_ms: float = 0.0
     candidate_count: int = 0
+    bi_filtered_count: int = 0
     reranked_count: int = 0
+    device_used: str = "cpu"
+    llm_provider_used: str = "fallback"
 
 class SearchResponse(BaseModel):
     query: str

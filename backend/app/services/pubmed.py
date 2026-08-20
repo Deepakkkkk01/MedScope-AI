@@ -19,15 +19,15 @@ class PubMedClient:
     Asynchronous NCBI E-Utilities Client for PubMed search and XML article retrieval.
     Includes caching, rate limiting compliance, and structured XML extraction.
     """
-    
+
     BASE_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
-    
+
     def __init__(self):
         self.headers = {
             "User-Agent": f"MedScope2.0/{settings.VERSION} ({settings.NCBI_EMAIL})"
         }
         self.api_key = settings.NCBI_API_KEY
-        
+
     def _get_base_params(self) -> Dict[str, str]:
         params = {
             "email": settings.NCBI_EMAIL,
@@ -61,7 +61,7 @@ class PubMedClient:
                 response.raise_for_status()
                 data = response.json()
                 pmids = data.get("esearchresult", {}).get("idlist", [])
-                
+
                 # If boolean query returned zero results, try fallback with simple unquoted tokens
                 if not pmids:
                     simple_query = re.sub(r'\[.*?\]', '', query).replace('AND', '').replace('OR', '').replace('(', '').replace(')', '').replace('"', '')
@@ -72,7 +72,7 @@ class PubMedClient:
                         res_fallback = await client.get(f"{self.BASE_URL}/esearch.fcgi", params=params)
                         if res_fallback.status_code == 200:
                             pmids = res_fallback.json().get("esearchresult", {}).get("idlist", [])
-                
+
                 cache.set(cache_key, pmids, expire=86400 * 3)  # cache 3 days
                 return pmids
             except Exception as e:
@@ -89,7 +89,7 @@ class PubMedClient:
         # Check cached articles first
         articles: List[PubMedArticle] = []
         missing_pmids: List[str] = []
-        
+
         for pmid in pmids:
             article_cache_key = f"article:{pmid}"
             if article_cache_key in cache:
@@ -113,11 +113,11 @@ class PubMedClient:
                 response = await client.get(f"{self.BASE_URL}/efetch.fcgi", params=params)
                 response.raise_for_status()
                 parsed_articles = self._parse_pubmed_xml(response.text)
-                
+
                 for art in parsed_articles:
                     cache.set(f"article:{art.pmid}", art.model_dump(), expire=86400 * 7)
                     articles.append(art)
-                    
+
             except Exception as e:
                 logger.error(f"Error during PubMed efetch: {e}")
 
@@ -204,7 +204,7 @@ class PubMedClient:
                 # Journal & Date
                 journal_info = article_data.get("Journal", {})
                 journal_name = journal_info.get("Title") or journal_info.get("ISOAbbreviation") or "Biomedical Journal"
-                
+
                 pub_date_info = journal_info.get("JournalIssue", {}).get("PubDate", {})
                 pub_year = None
                 if "Year" in pub_date_info:

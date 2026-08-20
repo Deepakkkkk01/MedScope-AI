@@ -6,42 +6,42 @@ export default function PipelineStepper({ metrics, isLoading, activeStep }) {
     {
       id: 1,
       title: 'MeSH & Concept Expansion',
-      desc: 'Clinical PICO & MeSH boolean query construction',
+      desc: metrics ? `Query compiled in ${metrics.query_parsing_ms}ms` : 'Clinical PICO & MeSH boolean query construction',
       icon: Search,
       time: metrics ? `${metrics.query_parsing_ms}ms` : null
     },
     {
       id: 2,
       title: 'PubMed API Retrieval',
-      desc: metrics ? `${metrics.candidate_count} candidates fetched` : 'Live NCBI E-Utilities XML fetch',
+      desc: metrics ? `${metrics.candidate_count} candidate articles retrieved` : 'Live NCBI E-Utilities XML fetch',
       icon: Database,
       time: metrics ? `${(metrics.pubmed_fetch_ms / 1000).toFixed(2)}s` : null
     },
     {
       id: 3,
       title: 'Evidence Extraction',
-      desc: 'Classifying study design, sample size (n), & outcomes',
+      desc: metrics ? `${metrics.candidate_count} articles structured & graded` : 'Classifying study design, sample size (n), & outcomes',
       icon: Layers,
       time: metrics ? `${metrics.evidence_extraction_ms}ms` : null
     },
     {
       id: 4,
       title: 'MedCPT Bi-Encoder Search',
-      desc: 'Dense 768-d vector similarity filtering',
+      desc: metrics ? `${metrics.bi_filtered_count || metrics.candidate_count} papers vector-filtered` : 'Dense 768-d vector similarity filtering',
       icon: Sparkles,
       time: metrics ? `${(metrics.medcpt_embed_ms / 1000).toFixed(2)}s` : null
     },
     {
       id: 5,
       title: 'MedCPT Neural Reranking',
-      desc: metrics ? `Top ${metrics.reranked_count} evidence papers selected` : 'Cross-encoder query-article pair scoring',
+      desc: metrics ? `Top ${metrics.reranked_count} selected (${(metrics.device_used || 'GPU').toUpperCase()})` : 'Cross-encoder query-article pair scoring',
       icon: Cpu,
       time: metrics ? `${(metrics.medcpt_rerank_ms / 1000).toFixed(2)}s` : null
     },
     {
       id: 6,
       title: 'Grounded SLM Synthesis',
-      desc: 'Rigorous RAG generation with verified [PMID] tags',
+      desc: metrics ? `Synthesized (${(metrics.llm_provider_used || 'RAG').toUpperCase()})` : 'Rigorous RAG generation with verified [PMID] tags',
       icon: CheckCircle2,
       time: metrics ? `${(metrics.synthesis_ms / 1000).toFixed(2)}s` : null
     }

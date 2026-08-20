@@ -33,31 +33,31 @@ class EvidenceExtractor:
     def _classify_study_design(cls, text: str, pub_types: List[str]) -> Tuple[str, str]:
         if any("systematic review" in pt or "meta-analysis" in pt for pt in pub_types) or "systematic review" in text or "meta-analysis" in text:
             return "Systematic Review / Meta-Analysis", "High"
-        
+
         if any("randomized controlled trial" in pt for pt in pub_types) or "randomized controlled trial" in text or "double-blind" in text or "placebo-controlled" in text or "rct" in text:
             return "Randomized Controlled Trial (RCT)", "High"
-            
+
         if "phase 3" in text or "phase iii" in text:
             return "Phase III Clinical Trial", "High"
-            
+
         if "phase 2" in text or "phase ii" in text or "phase 1" in text or "phase i" in text:
             return "Phase I/II Clinical Trial", "Moderate"
-            
+
         if any("clinical trial" in pt for pt in pub_types) or "clinical trial" in text:
             return "Clinical Trial", "Moderate"
-            
+
         if "cohort study" in text or "prospective cohort" in text or "longitudinal" in text:
             return "Prospective Cohort Study", "Moderate"
-            
+
         if "case-control" in text or "retrospective" in text or "observational" in text:
             return "Retrospective / Observational Study", "Moderate"
-            
+
         if "in vitro" in text or "mouse model" in text or "murine" in text or "animal model" in text or "preclinical" in text:
             return "Preclinical / In Vitro Study", "Preliminary"
-            
+
         if any("review" in pt for pt in pub_types) or "review" in text:
             return "Narrative Review", "Moderate"
-            
+
         return "Clinical / Observational Study", "Moderate"
 
     @classmethod
@@ -68,7 +68,7 @@ class EvidenceExtractor:
             r'\(([0-9,]+)\s+(?:patients|participants|subjects|cases)\)',
             r'\bcohort of\s+([0-9,]+)\b'
         ]
-        
+
         for pat in patterns:
             match = re.search(pat, raw_abstract, re.IGNORECASE)
             if match:
@@ -95,7 +95,7 @@ class EvidenceExtractor:
             ("Objective Response Rate (ORR)", ["objective response rate", "orr", "tumor response"]),
             ("Hospitalization Reduction", ["hospitalization for heart failure", "hospital admission"])
         ]
-        
+
         found = []
         for name, keywords in candidate_endpoints:
             if any(kw in text_lower for kw in keywords):

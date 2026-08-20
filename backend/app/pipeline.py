@@ -14,6 +14,7 @@ from .services.medcpt_retriever import medcpt_retriever
 from .services.reranker import medcpt_reranker
 from .services.evidence_extractor import EvidenceExtractor
 from .services.generator import EvidenceSynthesizer
+from .config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -68,11 +69,11 @@ class MedScopePipeline:
         # Step 3: Structured Evidence Extraction
         t0 = time.time()
         articles_with_evidence = EvidenceExtractor.process_all(raw_articles)
-        
+
         # Apply study type filters if requested
         if req.study_type_filter:
             filtered = [
-                a for a in articles_with_evidence 
+                a for a in articles_with_evidence
                 if any(f.lower() in a.study_design.lower() for f in req.study_type_filter)
             ]
             if filtered:
@@ -83,11 +84,12 @@ class MedScopePipeline:
         # Step 4: MedCPT Bi-Encoder Semantic Filtering
         t0 = time.time()
         bi_filtered_articles = medcpt_retriever.rank_articles(
-            query=req.query, 
-            articles=articles_with_evidence, 
+            query=req.query,
+            articles=articles_with_evidence,
             top_k=min(18, len(articles_with_evidence))
         )
         metrics.medcpt_embed_ms = round((time.time() - t0) * 1000, 2)
+        metrics.bi_filtered_count = len(bi_filtered_articles)
 
         # Step 5: MedCPT Cross-Encoder Neural Reranking
         t0 = time.time()
@@ -98,6 +100,7 @@ class MedScopePipeline:
         )
         metrics.medcpt_rerank_ms = round((time.time() - t0) * 1000, 2)
         metrics.reranked_count = len(reranked_articles)
+        metrics.device_used = medcpt_reranker.device
 
         # Step 6: Grounded SLM Synthesis & Citation Verification
         t0 = time.time()
@@ -107,6 +110,7 @@ class MedScopePipeline:
             articles=reranked_articles
         )
         metrics.synthesis_ms = round((time.time() - t0) * 1000, 2)
+        metrics.llm_provider_used = settings.LLM_PROVIDER
         metrics.total_ms = round((time.time() - t_start) * 1000, 2)
 
         return SearchResponse(

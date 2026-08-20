@@ -25,7 +25,7 @@ export default function GroundedSummary({ markdown, query, citations, onPmidClic
   // Custom text renderer to parse [PMID:XXXX] into interactive clickable badges
   const renderFormattedText = (text) => {
     if (typeof text !== 'string') return text;
-    
+
     const parts = [];
     const regex = /\[PMID:\s*(\d+)\]/g;
     let lastIndex = 0;

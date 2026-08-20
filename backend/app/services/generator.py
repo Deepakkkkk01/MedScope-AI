@@ -61,9 +61,9 @@ Abstract:
 
     @classmethod
     async def synthesize(
-        cls, 
-        query: str, 
-        concepts: BiomedicalConcept, 
+        cls,
+        query: str,
+        concepts: BiomedicalConcept,
         articles: List[PubMedArticle]
     ) -> Tuple[str, List[CitationDetail]]:
         """
@@ -89,7 +89,7 @@ EVIDENCE UNITS:
 Please provide your rigorous, citation-grounded clinical synthesis following the specified Markdown headings."""
 
         summary_markdown = ""
-        
+
         # 1. Try Ollama if configured
         if settings.LLM_PROVIDER == "ollama":
             summary_markdown = await cls._generate_with_ollama(user_prompt)
@@ -105,7 +105,7 @@ Please provide your rigorous, citation-grounded clinical synthesis following the
 
         # Build verified citations
         citations = cls._extract_and_verify_citations(summary_markdown, articles)
-        
+
         return summary_markdown, citations
 
     @classmethod
@@ -156,9 +156,9 @@ Please provide your rigorous, citation-grounded clinical synthesis following the
 
     @classmethod
     def _generate_structured_fallback(
-        cls, 
-        query: str, 
-        concepts: BiomedicalConcept, 
+        cls,
+        query: str,
+        concepts: BiomedicalConcept,
         articles: List[PubMedArticle]
     ) -> str:
         """
@@ -166,7 +166,7 @@ Please provide your rigorous, citation-grounded clinical synthesis following the
         study designs, sample sizes, and endpoints with 100% verified [PMID:XXXXXX] citations.
         """
         top_articles = articles[:6]
-        
+
         # 1. Executive Summary
         exec_points = []
         for art in top_articles[:3]:
@@ -223,8 +223,8 @@ Biomedical literature review for **"{query}"** reveals consistent evidence acros
 
     @classmethod
     def _extract_and_verify_citations(
-        cls, 
-        markdown_text: str, 
+        cls,
+        markdown_text: str,
         articles: List[PubMedArticle]
     ) -> List[CitationDetail]:
         """
@@ -233,31 +233,31 @@ Biomedical literature review for **"{query}"** reveals consistent evidence acros
         """
         article_map = {art.pmid: art for art in articles}
         pmids_in_text = re.findall(r'\[PMID:\s*(\d+)\]', markdown_text)
-        
-        # Keep ordered unique PMIDs
+        # Keep ordered unique PMIDs that are genuinely cited in the synthesized text
         seen = set()
         unique_pmids = []
         for pmid in pmids_in_text:
             if pmid not in seen and pmid in article_map:
                 seen.add(pmid)
                 unique_pmids.append(pmid)
-                
-        # Also include any top reranked articles not explicitly cited
-        for art in articles[:5]:
-            if art.pmid not in seen:
-                seen.add(art.pmid)
-                unique_pmids.append(art.pmid)
+
+        # If no PMIDs were cited (e.g. LLM output lacked tags), fall back to top reranked articles
+        if not unique_pmids:
+            for art in articles[:5]:
+                if art.pmid not in seen:
+                    seen.add(art.pmid)
+                    unique_pmids.append(art.pmid)
 
         citations: List[CitationDetail] = []
         for pmid in unique_pmids:
             art = article_map.get(pmid)
             if not art:
                 continue
-                
+
             authors_short = art.authors[0] if art.authors else "Unknown Authors"
             if len(art.authors) > 1:
                 authors_short += " et al."
-                
+
             citations.append(CitationDetail(
                 pmid=art.pmid,
                 title=art.title,
@@ -268,6 +268,7 @@ Biomedical literature review for **"{query}"** reveals consistent evidence acros
                 url=art.url,
                 study_design=art.study_design,
                 evidence_snippet=art.key_findings or art.abstract[:200] + "...",
+                raw_cross_encoder_logit=art.raw_cross_encoder_logit,
                 cross_encoder_score=art.cross_encoder_score
             ))
 

@@ -76,7 +76,7 @@ async def health_check():
     import torch
     cuda_avail = torch.cuda.is_available()
     device_name = torch.cuda.get_device_name(0) if cuda_avail else "CPU"
-    
+
     return HealthStatus(
         status="healthy",
         version=settings.VERSION,

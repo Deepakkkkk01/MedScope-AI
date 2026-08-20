@@ -32,14 +32,14 @@ export default function EvidenceMatrix({ articles, onPmidClick }) {
               <th style={{ padding: '8px 12px' }}>Cohort (n)</th>
               <th style={{ padding: '8px 12px' }}>Endpoints & Biomarkers</th>
               <th style={{ padding: '8px 12px' }}>Key Findings</th>
-              <th style={{ padding: '8px 12px' }}>MedCPT Relevance</th>
+              <th style={{ padding: '8px 12px' }} title="Display Relevance Score computed from MedCPT Cross-Encoder neural logits">MedCPT Relevance</th>
               <th style={{ padding: '8px 12px' }}>Grade</th>
             </tr>
           </thead>
           <tbody>
             {articles.map((art) => {
-              const scorePercent = art.cross_encoder_score 
-                ? Math.round(art.cross_encoder_score * 100) 
+              const scorePercent = art.cross_encoder_score !== undefined && art.cross_encoder_score !== null
+                ? Math.round(art.cross_encoder_score * 100)
                 : Math.round((art.bi_encoder_score || 0.5) * 100);
 
               let gradeBadgeClass = 'badge-cyan';

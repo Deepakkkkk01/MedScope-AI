@@ -4,8 +4,8 @@ import { ExternalLink, BookOpen, Users, Calendar, Award, ChevronDown, ChevronUp,
 export default function PaperCard({ article, onInspect }) {
   const [expanded, setExpanded] = useState(false);
 
-  const scorePercent = article.cross_encoder_score 
-    ? Math.round(article.cross_encoder_score * 100) 
+  const scorePercent = article.cross_encoder_score !== undefined && article.cross_encoder_score !== null
+    ? Math.round(article.cross_encoder_score * 100)
     : Math.round((article.bi_encoder_score || 0.5) * 100);
 
   let gradeBadgeClass = 'badge-cyan';
@@ -62,16 +62,19 @@ export default function PaperCard({ article, onInspect }) {
         </div>
 
         {/* MedCPT Relevance Badge */}
-        <div style={{
-          background: 'rgba(6, 182, 212, 0.1)',
-          border: '1px solid rgba(6, 182, 212, 0.25)',
-          borderRadius: '10px',
-          padding: '6px 10px',
-          textAlign: 'center',
-          flexShrink: 0
-        }}>
+        <div
+          title="Calibrated Display Relevance Score (neural query-document matching affinity)"
+          style={{
+            background: 'rgba(6, 182, 212, 0.1)',
+            border: '1px solid rgba(6, 182, 212, 0.25)',
+            borderRadius: '10px',
+            padding: '6px 10px',
+            textAlign: 'center',
+            flexShrink: 0
+          }}
+        >
           <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: 600 }}>
-            MedCPT Score
+            Relevance
           </div>
           <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--cyan-bright)', fontFamily: 'JetBrains Mono' }}>
             {scorePercent}%
