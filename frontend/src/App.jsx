@@ -7,13 +7,14 @@ import EvidenceMatrix from './components/EvidenceMatrix';
 import PaperCard from './components/PaperCard';
 import CitationDrawer from './components/CitationDrawer';
 import { searchBiomedicalEvidence, checkHealth, getSampleQueries } from './services/api';
-import { Sparkles, FileText, Database, ShieldCheck, Activity, AlertCircle, Layers } from 'lucide-react';
+import { Sparkles, FileText, Database, ShieldCheck, Activity, AlertCircle, RefreshCw, Layers } from 'lucide-react';
 
 export default function App() {
   const [health, setHealth] = useState(null);
   const [sampleQueries, setSampleQueries] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [lastParams, setLastParams] = useState(null);
   const [results, setResults] = useState(null);
   const [activeTab, setActiveTab] = useState('synthesis'); // 'synthesis' | 'literature'
   const [selectedPmid, setSelectedPmid] = useState(null);
@@ -28,15 +29,22 @@ export default function App() {
   const handleSearch = async (searchParams) => {
     setIsLoading(true);
     setError(null);
+    setLastParams(searchParams);
     try {
       const data = await searchBiomedicalEvidence(searchParams);
       setResults(data);
       setActiveTab('synthesis');
     } catch (err) {
       console.error('Search error:', err);
-      setError(err.response?.data?.detail || err.message || 'An error occurred during evidence synthesis.');
+      setError(err.detail || err.message || 'An error occurred during evidence synthesis.');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleRetry = () => {
+    if (lastParams) {
+      handleSearch(lastParams);
     }
   };
 
@@ -88,7 +96,7 @@ export default function App() {
           />
         </section>
 
-        {/* Error Notification */}
+        {/* Error Notification with 1-Click Retry */}
         {error && (
           <div style={{
             background: 'rgba(239, 68, 68, 0.12)',
@@ -98,11 +106,38 @@ export default function App() {
             color: '#fca5a5',
             display: 'flex',
             alignItems: 'center',
+            justifyContent: 'space-between',
             gap: '12px',
-            marginBottom: '2rem'
+            marginBottom: '2rem',
+            flexWrap: 'wrap'
           }}>
-            <AlertCircle size={20} />
-            <span>{error}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <AlertCircle size={20} color="#f87171" style={{ flexShrink: 0 }} />
+              <span style={{ fontSize: '0.92rem' }}>{error}</span>
+            </div>
+            {lastParams && (
+              <button
+                onClick={handleRetry}
+                disabled={isLoading}
+                style={{
+                  background: 'rgba(239, 68, 68, 0.2)',
+                  border: '1px solid rgba(239, 68, 68, 0.4)',
+                  color: '#ffffff',
+                  borderRadius: '8px',
+                  padding: '6px 14px',
+                  fontSize: '0.82rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <RefreshCw size={14} />
+                <span>Retry Query</span>
+              </button>
+            )}
           </div>
         )}
 
@@ -171,7 +206,7 @@ export default function App() {
 
               {/* Concepts Tags */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                {results.concepts.mesh_terms.map((mesh, idx) => (
+                {results.concepts?.mesh_terms?.map((mesh, idx) => (
                   <span key={idx} className="badge badge-cyan" style={{ fontSize: '0.7rem' }}>
                     MeSH: {mesh}
                   </span>
@@ -186,13 +221,17 @@ export default function App() {
                   markdown={results.summary_markdown}
                   query={results.query}
                   citations={results.citations}
+                  isBiomedicalScope={results.is_biomedical_scope}
+                  evidenceSufficiency={results.evidence_sufficiency}
                   onPmidClick={handlePmidClick}
                 />
 
-                <EvidenceMatrix
-                  articles={results.articles}
-                  onPmidClick={handlePmidClick}
-                />
+                {results.articles.length > 0 && (
+                  <EvidenceMatrix
+                    articles={results.articles}
+                    onPmidClick={handlePmidClick}
+                  />
+                )}
               </div>
             )}
 
@@ -297,8 +336,9 @@ export default function App() {
         color: 'var(--text-muted)',
         marginTop: '3rem'
       }}>
-        <p>MedScope 2.0 â€¢ Biomedical GenAI Research Assistant â€¢ Grounded in NCBI PubMed & MedCPT Neural Architecture</p>
+        <p>MedScope 2.0 • Biomedical GenAI Research Assistant • Grounded in NCBI PubMed & MedCPT Neural Architecture</p>
       </footer>
     </div>
   );
 }
+

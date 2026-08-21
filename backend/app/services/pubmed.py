@@ -14,6 +14,22 @@ logger = logging.getLogger(__name__)
 cache_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), settings.CACHE_DIR)
 cache = Cache(cache_path)
 
+class PubMedAPIError(Exception):
+    """Base exception for PubMed API errors."""
+    pass
+
+class PubMedRateLimitError(PubMedAPIError):
+    """Raised when NCBI PubMed rate limits (HTTP 429)."""
+    pass
+
+class PubMedTimeoutError(PubMedAPIError):
+    """Raised when NCBI PubMed request times out."""
+    pass
+
+class PubMedConnectionError(PubMedAPIError):
+    """Raised when connection to NCBI PubMed fails."""
+    pass
+
 class PubMedClient:
     """
     Asynchronous NCBI E-Utilities Client for PubMed search and XML article retrieval.
@@ -58,6 +74,12 @@ class PubMedClient:
         async with httpx.AsyncClient(timeout=15.0, headers=self.headers) as client:
             try:
                 response = await client.get(f"{self.BASE_URL}/esearch.fcgi", params=params)
+                
+                if response.status_code == 429:
+                    raise PubMedRateLimitError("NCBI PubMed E-Utilities rate limit reached. Please wait a moment or configure an NCBI_API_KEY in settings.")
+                if response.status_code >= 500:
+                    raise PubMedAPIError(f"NCBI PubMed server error ({response.status_code}). Please try again later.")
+                
                 response.raise_for_status()
                 data = response.json()
                 pmids = data.get("esearchresult", {}).get("idlist", [])
@@ -75,9 +97,17 @@ class PubMedClient:
 
                 cache.set(cache_key, pmids, expire=86400 * 3)  # cache 3 days
                 return pmids
+            except (PubMedRateLimitError, PubMedAPIError):
+                raise
+            except httpx.TimeoutException as te:
+                logger.error(f"Timeout connecting to PubMed esearch: {te}")
+                raise PubMedTimeoutError("Connection to NCBI PubMed timed out while searching literature.") from te
+            except httpx.NetworkError as ne:
+                logger.error(f"Network error connecting to PubMed: {ne}")
+                raise PubMedConnectionError(f"Unable to connect to NCBI PubMed API: {str(ne)}") from ne
             except Exception as e:
                 logger.error(f"Error during PubMed esearch: {e}")
-                return []
+                raise PubMedAPIError(f"PubMed search failed: {str(e)}") from e
 
     async def fetch_articles_by_pmids(self, pmids: List[str]) -> List[PubMedArticle]:
         """
@@ -111,6 +141,12 @@ class PubMedClient:
         async with httpx.AsyncClient(timeout=25.0, headers=self.headers) as client:
             try:
                 response = await client.get(f"{self.BASE_URL}/efetch.fcgi", params=params)
+                
+                if response.status_code == 429:
+                    raise PubMedRateLimitError("NCBI PubMed E-Utilities rate limit reached during article fetch.")
+                if response.status_code >= 500:
+                    raise PubMedAPIError(f"NCBI PubMed server error ({response.status_code}) during article fetch.")
+                
                 response.raise_for_status()
                 parsed_articles = self._parse_pubmed_xml(response.text)
 
@@ -118,8 +154,17 @@ class PubMedClient:
                     cache.set(f"article:{art.pmid}", art.model_dump(), expire=86400 * 7)
                     articles.append(art)
 
+            except (PubMedRateLimitError, PubMedAPIError):
+                raise
+            except httpx.TimeoutException as te:
+                logger.error(f"Timeout during PubMed efetch: {te}")
+                raise PubMedTimeoutError("Connection to NCBI PubMed timed out while fetching article records.") from te
+            except httpx.NetworkError as ne:
+                logger.error(f"Network error during PubMed efetch: {ne}")
+                raise PubMedConnectionError(f"Network error during PubMed XML fetch: {str(ne)}") from ne
             except Exception as e:
                 logger.error(f"Error during PubMed efetch: {e}")
+                raise PubMedAPIError(f"Failed to fetch PubMed XML records: {str(e)}") from e
 
         # Preserve order of original input PMIDs
         pmid_to_art = {a.pmid: a for a in articles}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Table, ExternalLink, Shield, CheckCircle, Info } from 'lucide-react';
+import { Table, ExternalLink, Shield, CheckCircle, Info, Sparkles } from 'lucide-react';
 
 export default function EvidenceMatrix({ articles, onPmidClick }) {
   if (!articles || articles.length === 0) return null;
@@ -28,6 +28,7 @@ export default function EvidenceMatrix({ articles, onPmidClick }) {
           <thead>
             <tr style={{ color: 'var(--text-muted)', textAlign: 'left', fontSize: '0.75rem', textTransform: 'uppercase' }}>
               <th style={{ padding: '8px 12px' }}>PMID</th>
+              <th style={{ padding: '8px 12px' }}>Alignment</th>
               <th style={{ padding: '8px 12px' }}>Study Design</th>
               <th style={{ padding: '8px 12px' }}>Cohort (n)</th>
               <th style={{ padding: '8px 12px' }}>Endpoints & Biomarkers</th>
@@ -46,6 +47,19 @@ export default function EvidenceMatrix({ articles, onPmidClick }) {
               if (art.evidence_strength === 'High') gradeBadgeClass = 'badge-emerald';
               else if (art.evidence_strength === 'Moderate') gradeBadgeClass = 'badge-indigo';
               else if (art.evidence_strength === 'Preliminary') gradeBadgeClass = 'badge-amber';
+
+              let alignBadgeClass = 'badge-cyan';
+              let alignLabel = 'Direct';
+              if (art.alignment_tier === 'PARTIAL') {
+                alignBadgeClass = 'badge-indigo';
+                alignLabel = 'Partial';
+              } else if (art.alignment_tier === 'WEAK') {
+                alignBadgeClass = 'badge-amber';
+                alignLabel = 'Weak';
+              } else if (art.alignment_tier === 'MISMATCHED') {
+                alignBadgeClass = 'badge-red';
+                alignLabel = 'Mismatch';
+              }
 
               return (
                 <tr
@@ -66,6 +80,12 @@ export default function EvidenceMatrix({ articles, onPmidClick }) {
                   <td style={{ padding: '10px 12px', borderTopLeftRadius: '8px', borderBottomLeftRadius: '8px' }}>
                     <span className="pmid-badge">
                       {art.pmid}
+                    </span>
+                  </td>
+
+                  <td style={{ padding: '10px 12px' }}>
+                    <span className={`badge ${alignBadgeClass}`} style={{ fontSize: '0.7rem' }}>
+                      {alignLabel}
                     </span>
                   </td>
 
@@ -94,7 +114,7 @@ export default function EvidenceMatrix({ articles, onPmidClick }) {
                     </div>
                   </td>
 
-                  <td style={{ padding: '10px 12px', color: '#cbd5e1', maxWidth: '300px', lineHeight: 1.4 }}>
+                  <td style={{ padding: '10px 12px', color: '#cbd5e1', maxWidth: '280px', lineHeight: 1.4 }}>
                     <div style={{
                       display: '-webkit-box',
                       WebkitLineClamp: 2,
@@ -113,7 +133,7 @@ export default function EvidenceMatrix({ articles, onPmidClick }) {
                         background: 'rgba(255, 255, 255, 0.1)',
                         borderRadius: '3px',
                         overflow: 'hidden',
-                        minWidth: '50px'
+                        minWidth: '45px'
                       }}>
                         <div style={{
                           width: `${scorePercent}%`,
@@ -141,3 +161,4 @@ export default function EvidenceMatrix({ articles, onPmidClick }) {
     </div>
   );
 }
+

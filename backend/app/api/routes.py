@@ -3,7 +3,13 @@ from typing import List, Dict
 from fastapi import APIRouter, HTTPException, Query
 from .schemas import SearchRequest, SearchResponse, PubMedArticle, HealthStatus
 from ..pipeline import pipeline
-from ..services.pubmed import PubMedClient
+from ..services.pubmed import (
+    PubMedClient,
+    PubMedAPIError,
+    PubMedRateLimitError,
+    PubMedTimeoutError,
+    PubMedConnectionError
+)
 from ..config import settings
 
 logger = logging.getLogger(__name__)
@@ -41,11 +47,23 @@ SAMPLE_QUERIES = [
 async def search_biomedical_evidence(req: SearchRequest):
     """
     Executes the complete MedScope 2.0 pipeline:
-    Query understanding -> PubMed retrieval -> MedCPT neural reranking -> Structured SLM RAG -> Grounded citations.
+    Query understanding -> Scope check -> PubMed retrieval -> MedCPT neural reranking -> Structured SLM RAG -> Grounded citations.
     """
     try:
         response = await pipeline.execute(req)
         return response
+    except PubMedRateLimitError as rle:
+        logger.warning(f"PubMed rate limit: {rle}")
+        raise HTTPException(status_code=429, detail=str(rle))
+    except PubMedTimeoutError as te:
+        logger.warning(f"PubMed timeout: {te}")
+        raise HTTPException(status_code=504, detail=str(te))
+    except PubMedConnectionError as ce:
+        logger.error(f"PubMed connection error: {ce}")
+        raise HTTPException(status_code=502, detail=str(ce))
+    except PubMedAPIError as pe:
+        logger.error(f"PubMed API error: {pe}")
+        raise HTTPException(status_code=502, detail=str(pe))
     except Exception as e:
         logger.error(f"Pipeline execution failed: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Pipeline error: {str(e)}")

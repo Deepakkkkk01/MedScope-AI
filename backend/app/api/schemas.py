@@ -1,10 +1,22 @@
 from pydantic import BaseModel, Field
 from typing import List, Dict, Optional, Any
+from enum import Enum
+
+class AlignmentTier(str, Enum):
+    DIRECT = "DIRECT"
+    PARTIAL = "PARTIAL"
+    WEAK = "WEAK"
+    MISMATCHED = "MISMATCHED"
+
+class ScopeDecision(str, Enum):
+    MEDICAL = "MEDICAL"
+    OUT_OF_DOMAIN = "OUT_OF_DOMAIN"
+    UNCERTAIN = "UNCERTAIN"
 
 class SearchRequest(BaseModel):
     query: str = Field(..., description="Natural language biomedical or clinical question", min_length=3)
-    max_results: int = Field(default=30, ge=5, le=100, description="Max PubMed papers to fetch")
-    top_k_rerank: int = Field(default=8, ge=3, le=20, description="Top papers to feed into SLM synthesis")
+    max_results: int = Field(default=35, ge=5, le=100, description="Max PubMed candidate papers to fetch")
+    top_k_rerank: int = Field(default=15, ge=1, le=50, description="Target number of top reranked papers to return/synthesize")
     study_type_filter: Optional[List[str]] = Field(default=None, description="Optional filters (e.g. RCT, Meta-Analysis, Review)")
     min_year: Optional[int] = Field(default=None, description="Minimum publication year")
 
@@ -15,6 +27,9 @@ class BiomedicalConcept(BaseModel):
     outcomes: List[str] = []
     mesh_terms: List[str] = []
     expanded_boolean_query: str
+    is_biomedical: bool = True
+    scope_decision: ScopeDecision = ScopeDecision.MEDICAL
+    scope_category: str = "Clinical Inquiry"
 
 class PubMedArticle(BaseModel):
     pmid: str
@@ -34,6 +49,13 @@ class PubMedArticle(BaseModel):
     bi_encoder_score: Optional[float] = None
     raw_cross_encoder_logit: Optional[float] = Field(default=None, description="Raw uncalibrated MedCPT Cross-Encoder logit")
     cross_encoder_score: Optional[float] = Field(default=None, description="Calibrated display relevance score in [0.0, 1.0] (NOT a probability)")
+    relevance_tier: str = Field(default="High Relevance", description="Qualitative category (e.g. High Relevance, Moderate, Partial, Weak)")
+
+    # Query-Evidence Alignment & Explainability
+    alignment_tier: str = Field(default="DIRECT", description="DIRECT, PARTIAL, WEAK, or MISMATCHED")
+    alignment_reason: Optional[str] = Field(default=None, description="Explanation of query-evidence alignment tier")
+    ranking_rationale: Optional[str] = Field(default=None, description="Factual explanation of why this paper was ranked at this position")
+    matched_concepts: List[str] = Field(default=[], description="Specific query concepts matched in this article")
 
     # Structured evidence extraction
     study_design: str = "Observational / Clinical Study"
@@ -54,6 +76,10 @@ class CitationDetail(BaseModel):
     evidence_snippet: str
     raw_cross_encoder_logit: Optional[float] = None
     cross_encoder_score: Optional[float] = None
+    relevance_tier: Optional[str] = None
+    alignment_tier: str = "DIRECT"
+    alignment_reason: Optional[str] = None
+    ranking_rationale: Optional[str] = None
 
 class PipelineMetrics(BaseModel):
     query_parsing_ms: float = 0.0
@@ -76,6 +102,10 @@ class SearchResponse(BaseModel):
     articles: List[PubMedArticle]
     citations: List[CitationDetail]
     metrics: PipelineMetrics
+    is_biomedical_scope: bool = True
+    scope_decision: ScopeDecision = ScopeDecision.MEDICAL
+    scope_rejection_reason: Optional[str] = None
+    evidence_sufficiency: str = Field(default="SUFFICIENT", description="SUFFICIENT, PARTIAL, or INSUFFICIENT")
 
 class HealthStatus(BaseModel):
     status: str

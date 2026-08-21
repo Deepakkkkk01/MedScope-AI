@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ExternalLink, BookOpen, Users, Calendar, Award, ChevronDown, ChevronUp, Layers } from 'lucide-react';
+import { ExternalLink, BookOpen, Users, Calendar, Award, ChevronDown, ChevronUp, Layers, HelpCircle, CheckCircle2, ShieldCheck, Sparkles } from 'lucide-react';
 
 export default function PaperCard({ article, onInspect }) {
   const [expanded, setExpanded] = useState(false);
@@ -13,12 +13,27 @@ export default function PaperCard({ article, onInspect }) {
   else if (article.evidence_strength === 'Moderate') gradeBadgeClass = 'badge-indigo';
   else if (article.evidence_strength === 'Preliminary') gradeBadgeClass = 'badge-amber';
 
+  let alignBadgeClass = 'badge-cyan';
+  let alignLabel = 'Direct Evidence';
+  if (article.alignment_tier === 'PARTIAL') {
+    alignBadgeClass = 'badge-indigo';
+    alignLabel = 'Partial Context';
+  } else if (article.alignment_tier === 'WEAK') {
+    alignBadgeClass = 'badge-amber';
+    alignLabel = 'Weak Match';
+  } else if (article.alignment_tier === 'MISMATCHED') {
+    alignBadgeClass = 'badge-red';
+    alignLabel = 'Mismatched';
+  }
+
+  const isTopRanked = article.ranking_rationale && article.ranking_rationale.includes('Ranked #1');
+
   return (
     <div className="glass-panel" style={{
       padding: '1.25rem',
-      marginBottom: '1rem',
+      marginBottom: '1.25rem',
       transition: 'all 0.2s ease',
-      borderLeft: '3px solid var(--cyan-primary)'
+      borderLeft: isTopRanked ? '4px solid var(--emerald-bright)' : '3px solid var(--cyan-primary)'
     }}>
       {/* Header Info */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem', marginBottom: '8px' }}>
@@ -26,6 +41,9 @@ export default function PaperCard({ article, onInspect }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
             <span className="pmid-badge" onClick={() => onInspect(article.pmid)}>
               PMID: {article.pmid}
+            </span>
+            <span className={`badge ${alignBadgeClass}`}>
+              {alignLabel}
             </span>
             <span className={`badge ${gradeBadgeClass}`}>
               {article.study_design}
@@ -37,7 +55,7 @@ export default function PaperCard({ article, onInspect }) {
             )}
           </div>
 
-          <h4 style={{ fontSize: '1.05rem', fontWeight: 600, lineHeight: 1.4, color: 'var(--text-primary)', marginBottom: '6px' }}>
+          <h4 style={{ fontSize: '1.08rem', fontWeight: 600, lineHeight: 1.4, color: 'var(--text-primary)', marginBottom: '6px' }}>
             {article.title}
           </h4>
 
@@ -61,14 +79,14 @@ export default function PaperCard({ article, onInspect }) {
           </div>
         </div>
 
-        {/* MedCPT Relevance Badge */}
+        {/* MedCPT Relevance Badge & Score */}
         <div
-          title="Calibrated Display Relevance Score (neural query-document matching affinity)"
+          title={`Calibrated Display Relevance: ${scorePercent}% | Raw Logit: ${article.raw_cross_encoder_logit !== undefined ? article.raw_cross_encoder_logit : 'N/A'} (Neural matching strength, NOT a probability)`}
           style={{
-            background: 'rgba(6, 182, 212, 0.1)',
-            border: '1px solid rgba(6, 182, 212, 0.25)',
+            background: isTopRanked ? 'rgba(16, 185, 129, 0.12)' : 'rgba(6, 182, 212, 0.1)',
+            border: `1px solid ${isTopRanked ? 'rgba(16, 185, 129, 0.35)' : 'rgba(6, 182, 212, 0.25)'}`,
             borderRadius: '10px',
-            padding: '6px 10px',
+            padding: '6px 12px',
             textAlign: 'center',
             flexShrink: 0
           }}
@@ -76,11 +94,39 @@ export default function PaperCard({ article, onInspect }) {
           <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', color: 'var(--text-muted)', fontWeight: 600 }}>
             Relevance
           </div>
-          <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--cyan-bright)', fontFamily: 'JetBrains Mono' }}>
+          <div style={{ fontSize: '1.15rem', fontWeight: 800, color: isTopRanked ? 'var(--emerald-bright)' : 'var(--cyan-bright)', fontFamily: 'JetBrains Mono' }}>
             {scorePercent}%
           </div>
+          {article.raw_cross_encoder_logit !== undefined && article.raw_cross_encoder_logit !== null && (
+            <div style={{ fontSize: '0.68rem', color: '#a5b4fc', fontFamily: 'JetBrains Mono' }}>
+              z: {article.raw_cross_encoder_logit > 0 ? `+${article.raw_cross_encoder_logit.toFixed(2)}` : article.raw_cross_encoder_logit.toFixed(2)}
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Requirement 2: Explain Why This Paper Was Ranked (Factual Grounded Rationale) */}
+      {article.ranking_rationale && (
+        <div style={{
+          background: isTopRanked ? 'rgba(16, 185, 129, 0.08)' : 'rgba(6, 182, 212, 0.05)',
+          border: `1px solid ${isTopRanked ? 'rgba(16, 185, 129, 0.25)' : 'rgba(6, 182, 212, 0.18)'}`,
+          borderRadius: '8px',
+          padding: '8px 12px',
+          margin: '0.75rem 0',
+          fontSize: '0.82rem',
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: '8px'
+        }}>
+          <Sparkles size={16} color={isTopRanked ? 'var(--emerald-bright)' : 'var(--cyan-bright)'} style={{ flexShrink: 0, marginTop: '2px' }} />
+          <div>
+            <strong style={{ color: isTopRanked ? 'var(--emerald-bright)' : 'var(--cyan-bright)', fontSize: '0.75rem', textTransform: 'uppercase', display: 'block', marginBottom: '2px' }}>
+              {isTopRanked ? '★ Why This Paper is Ranked #1:' : 'Ranking Evidence Rationale:'}
+            </strong>
+            <span style={{ color: '#e2e8f0', lineHeight: 1.4 }}>{article.ranking_rationale}</span>
+          </div>
+        </div>
+      )}
 
       {/* Abstract preview or full text */}
       <div style={{ marginTop: '0.75rem', fontSize: '0.88rem', color: '#cbd5e1', lineHeight: 1.6 }}>
@@ -182,3 +228,4 @@ export default function PaperCard({ article, onInspect }) {
     </div>
   );
 }
+

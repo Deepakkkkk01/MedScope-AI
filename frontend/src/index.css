@@ -204,7 +204,7 @@ code, pre, .mono {
 .markdown-content h3 {
   font-size: 1.15rem;
   color: var(--cyan-bright);
-  margin-top: 1.5rem;
+  margin-top: 1rem;
   margin-bottom: 0.75rem;
   border-bottom: 1px solid var(--border-subtle);
   padding-bottom: 0.4rem;
@@ -216,13 +216,14 @@ code, pre, .mono {
 .markdown-content p {
   color: #cbd5e1;
   font-size: 0.95rem;
-  margin-bottom: 1rem;
+  margin-bottom: 0.85rem;
   line-height: 1.7;
 }
 
 .markdown-content ul {
   list-style: none;
   margin-bottom: 1.25rem;
+  padding-left: 0;
 }
 
 .markdown-content li {
@@ -244,6 +245,7 @@ code, pre, .mono {
 }
 
 .markdown-content strong {
-  color: var(--text-primary);
+  color: #f1f5f9;
   font-weight: 600;
 }
+

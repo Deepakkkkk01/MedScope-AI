@@ -1,7 +1,8 @@
 import logging
-from typing import List
+import re
+from typing import List, Tuple, Optional
 import numpy as np
-from ..api.schemas import PubMedArticle
+from ..api.schemas import PubMedArticle, AlignmentTier
 from ..config import settings
 
 logger = logging.getLogger(__name__)
@@ -43,6 +44,72 @@ def compute_display_relevance_score(
     return np.clip(rounded, 0.01, 0.99)
 
 
+def classify_relevance_tier(score: float, logit: float) -> str:
+    """
+    Classifies calibrated display score into qualitative semantic relevance tiers.
+    """
+    if score >= 0.85 or logit >= 6.0:
+        return "High Relevance (Direct Match)"
+    elif score >= 0.65 or logit >= 2.6:
+        return "Moderate Relevance (Substantial Match)"
+    elif score >= 0.45 or logit >= 0.0:
+        return "Partial Relevance (Contextual Match)"
+    else:
+        return "Low / Weak Match"
+
+
+def classify_alignment_tier(score: float, logit: float, matched_concepts: List[str]) -> Tuple[str, str]:
+    """
+    Evaluates Query-Evidence Alignment and determines whether evidence directly answers,
+    partially addresses, weakly relates, or mismatches the clinical inquiry.
+    """
+    if logit >= 4.0 and score >= 0.70:
+        concepts_str = ", ".join(matched_concepts) if matched_concepts else "key clinical terms"
+        return AlignmentTier.DIRECT.value, f"Directly addresses primary clinical query endpoints with high semantic affinity ({concepts_str})."
+    elif logit >= 1.0 and score >= 0.45:
+        return AlignmentTier.PARTIAL.value, "Partially related to the clinical question; investigates related mechanisms, cohorts, or secondary outcomes."
+    elif logit >= -2.0 and score >= 0.25:
+        return AlignmentTier.WEAK.value, "Weak or contextual association; provides background context without directly answering the specific clinical question."
+    else:
+        return AlignmentTier.MISMATCHED.value, "Insufficient query alignment; study does not directly match the target therapeutic intervention or clinical outcome."
+
+
+def generate_ranking_rationale(
+    query: str,
+    article: PubMedArticle,
+    rank: int,
+    total_candidates: int
+) -> str:
+    """
+    Generates a factual, evidence-grounded explanation of why this paper was ranked at its position.
+    """
+    logit_str = f"+{article.raw_cross_encoder_logit:.2f}" if (article.raw_cross_encoder_logit and article.raw_cross_encoder_logit > 0) else f"{article.raw_cross_encoder_logit:.2f}" if article.raw_cross_encoder_logit is not None else "N/A"
+    score_pct = f"{round((article.cross_encoder_score or 0.5) * 100)}%"
+    
+    reasons = []
+
+    # 1. Neural affinity
+    if rank == 1:
+        reasons.append(f"Ranked #1 of {total_candidates} candidates with top MedCPT cross-encoder affinity ({score_pct} relevance, logit {logit_str}).")
+    else:
+        reasons.append(f"Ranked #{rank} based on MedCPT cross-encoder neural affinity ({score_pct} relevance, logit {logit_str}).")
+
+    # 2. Concept overlap
+    if article.matched_concepts:
+        matched_str = ", ".join([f"'{c}'" for c in article.matched_concepts[:3]])
+        reasons.append(f"Direct text alignment on clinical entities: {matched_str}.")
+
+    # 3. Study Design / Evidence Strength
+    if "Meta-Analysis" in article.study_design or "Systematic Review" in article.study_design:
+        reasons.append(f"High evidentiary value as a {article.study_design} synthesizing multi-study outcomes.")
+    elif "RCT" in article.study_design or "Randomized" in article.study_design or "Phase III" in article.study_design:
+        reasons.append(f"High clinical evidentiary weight ({article.study_design}) with measured endpoints.")
+    elif article.sample_size and article.sample_size != "Not specified":
+        reasons.append(f"Empirical clinical cohort evaluated ({article.sample_size}).")
+
+    return " ".join(reasons)
+
+
 class MedCPTReranker:
     """
     Neural cross-encoder reranker using ncbi/MedCPT-Cross-Encoder.
@@ -81,12 +148,12 @@ class MedCPTReranker:
             self._load_error = str(e)
             logger.warning(f"Could not load MedCPT Cross-Encoder: {e}. Fallback reranking will be used.")
 
-    def rerank(self, query: str, articles: List[PubMedArticle], top_k: int = 8) -> List[PubMedArticle]:
+    def rerank(self, query: str, articles: List[PubMedArticle], top_k: int = 15) -> List[PubMedArticle]:
         """
         Reranks candidate articles against the user's clinical query.
         Preserves the exact ranking order produced by raw cross-encoder logits,
         while transforming scores to a calibrated display relevance range (0.0, 1.0)
-        to prevent saturated 100% scores and accurately reflect match strength.
+        and attaching factual ranking explanations and alignment tiers.
         """
         if not articles:
             return []
@@ -97,7 +164,6 @@ class MedCPTReranker:
         if self._is_loaded:
             try:
                 import torch
-                # MedCPT Cross-Encoder takes pairs: [query, title + abstract]
                 pairs = [[query, f"{art.title}. {art.abstract}"] for art in articles]
 
                 with torch.no_grad():
@@ -112,7 +178,6 @@ class MedCPTReranker:
                     outputs = self.model(**inputs)
                     logits = outputs.logits
 
-                    # Extract 1D array of raw scalar logits per article
                     if logits.ndim > 1 and logits.shape[-1] == 1:
                         raw_logits = logits.squeeze(-1).cpu().numpy().astype(float)
                     elif logits.ndim > 1 and logits.shape[-1] == 2:
@@ -120,7 +185,6 @@ class MedCPTReranker:
                     else:
                         raw_logits = logits.reshape(-1).cpu().numpy().astype(float)
 
-                    # Apply calibrated display relevance transformation
                     display_scores = compute_display_relevance_score(
                         raw_logits,
                         center_logit=2.0,
@@ -130,9 +194,22 @@ class MedCPTReranker:
                     for i, art in enumerate(articles):
                         art.raw_cross_encoder_logit = float(round(raw_logits[i], 4))
                         art.cross_encoder_score = float(display_scores[i])
+                        art.relevance_tier = classify_relevance_tier(art.cross_encoder_score, art.raw_cross_encoder_logit)
+                        align_tier, align_reason = classify_alignment_tier(
+                            art.cross_encoder_score,
+                            art.raw_cross_encoder_logit,
+                            art.matched_concepts
+                        )
+                        art.alignment_tier = align_tier
+                        art.alignment_reason = align_reason
 
                     sorted_articles = sorted(articles, key=lambda a: a.cross_encoder_score or 0.0, reverse=True)
-                    return sorted_articles[:top_k]
+                    selected = sorted_articles[:top_k]
+
+                    for rank_idx, art in enumerate(selected, 1):
+                        art.ranking_rationale = generate_ranking_rationale(query, art, rank_idx, len(articles))
+
+                    return selected
             except Exception as e:
                 logger.error(f"Error during cross-encoder reranking: {e}")
 
@@ -140,7 +217,7 @@ class MedCPTReranker:
         raw_fallback_scores = []
         for art in articles:
             base_score = art.bi_encoder_score or 0.5
-            title_match = sum(1 for w in query.lower().split() if w in art.title.lower())
+            title_match = sum(1 for w in query.lower().split() if len(w) > 3 and w in art.title.lower())
             bonus = min(0.3, title_match * 0.08)
             # Map into proxy logit space: base (0-1) mapped to (~ -2 to +8)
             proxy_logit = (base_score + bonus - 0.5) * 10.0
@@ -156,9 +233,22 @@ class MedCPTReranker:
         for i, art in enumerate(articles):
             art.raw_cross_encoder_logit = float(round(raw_fallback_arr[i], 4))
             art.cross_encoder_score = float(display_fallback[i])
+            art.relevance_tier = classify_relevance_tier(art.cross_encoder_score, art.raw_cross_encoder_logit)
+            align_tier, align_reason = classify_alignment_tier(
+                art.cross_encoder_score,
+                art.raw_cross_encoder_logit,
+                art.matched_concepts
+            )
+            art.alignment_tier = align_tier
+            art.alignment_reason = align_reason
 
         sorted_articles = sorted(articles, key=lambda a: a.cross_encoder_score or 0.0, reverse=True)
-        return sorted_articles[:top_k]
+        selected = sorted_articles[:top_k]
+
+        for rank_idx, art in enumerate(selected, 1):
+            art.ranking_rationale = generate_ranking_rationale(query, art, rank_idx, len(articles))
+
+        return selected
 
 # Global singleton
 medcpt_reranker = MedCPTReranker()

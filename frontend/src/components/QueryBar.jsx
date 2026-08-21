@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { Search, Sparkles, SlidersHorizontal, ArrowRight, BookOpen, Clock, Tag } from 'lucide-react';
+import { Search, Sparkles, SlidersHorizontal, ArrowRight, BookOpen, Clock, Tag, Layers } from 'lucide-react';
 
 export default function QueryBar({ onSearch, isLoading, sampleQueries }) {
   const [query, setQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
-  const [maxResults, setMaxResults] = useState(30);
-  const [topKRerank, setTopKRerank] = useState(8);
+  const [topKRerank, setTopKRerank] = useState(15);
   const [selectedStudyTypes, setSelectedStudyTypes] = useState([]);
   const [minYear, setMinYear] = useState('');
 
@@ -16,6 +15,8 @@ export default function QueryBar({ onSearch, isLoading, sampleQueries }) {
     'Prospective Cohort Study'
   ];
 
+  const paperCountPresets = [10, 20, 30, 50];
+
   const handleToggleStudyType = (type) => {
     if (selectedStudyTypes.includes(type)) {
       setSelectedStudyTypes(selectedStudyTypes.filter(t => t !== type));
@@ -24,12 +25,18 @@ export default function QueryBar({ onSearch, isLoading, sampleQueries }) {
     }
   };
 
+  const handlePaperCountChange = (count) => {
+    const validCount = Math.max(5, Math.min(50, count));
+    setTopKRerank(validCount);
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!query.trim() || isLoading) return;
+    const computedMaxResults = Math.min(Math.max(topKRerank * 2, 35), 100);
     onSearch({
       query: query.trim(),
-      max_results: maxResults,
+      max_results: computedMaxResults,
       top_k_rerank: topKRerank,
       study_type_filter: selectedStudyTypes.length > 0 ? selectedStudyTypes : null,
       min_year: minYear ? parseInt(minYear) : null
@@ -38,9 +45,10 @@ export default function QueryBar({ onSearch, isLoading, sampleQueries }) {
 
   const handleSelectSample = (sample) => {
     setQuery(sample.query);
+    const computedMaxResults = Math.min(Math.max(topKRerank * 2, 35), 100);
     onSearch({
       query: sample.query,
-      max_results: maxResults,
+      max_results: computedMaxResults,
       top_k_rerank: topKRerank,
       study_type_filter: selectedStudyTypes.length > 0 ? selectedStudyTypes : null,
       min_year: minYear ? parseInt(minYear) : null
@@ -95,7 +103,7 @@ export default function QueryBar({ onSearch, isLoading, sampleQueries }) {
           }}
         >
           <SlidersHorizontal size={16} />
-          <span>Filters</span>
+          <span>Filters {topKRerank !== 15 ? `(${topKRerank} papers)` : ''}</span>
         </button>
 
         <button
@@ -145,9 +153,48 @@ export default function QueryBar({ onSearch, isLoading, sampleQueries }) {
           padding: '1.25rem',
           borderRadius: '12px',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
           gap: '1.25rem'
         }}>
+          {/* Configurable Target Paper Count (Top-N) */}
+          <div>
+            <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '8px', fontWeight: 600 }}>
+              Target Top-N Papers: <strong style={{ color: 'var(--cyan-bright)' }}>{topKRerank} papers</strong>
+            </label>
+            <div style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}>
+              {paperCountPresets.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => handlePaperCountChange(preset)}
+                  style={{
+                    flex: 1,
+                    background: topKRerank === preset ? 'rgba(6, 182, 212, 0.25)' : 'rgba(255, 255, 255, 0.05)',
+                    border: `1px solid ${topKRerank === preset ? 'var(--cyan-bright)' : 'var(--border-subtle)'}`,
+                    color: topKRerank === preset ? 'var(--cyan-bright)' : 'var(--text-secondary)',
+                    padding: '6px 8px',
+                    borderRadius: '6px',
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  {preset} papers
+                </button>
+              ))}
+            </div>
+            <input
+              type="range"
+              min="5"
+              max="50"
+              step="5"
+              value={topKRerank}
+              onChange={(e) => handlePaperCountChange(Number(e.target.value))}
+              style={{ width: '100%', accentColor: 'var(--cyan-bright)' }}
+            />
+          </div>
+
           {/* Study Design Selection */}
           <div>
             <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '8px', fontWeight: 600 }}>
@@ -175,27 +222,6 @@ export default function QueryBar({ onSearch, isLoading, sampleQueries }) {
                   </button>
                 );
               })}
-            </div>
-          </div>
-
-          {/* PubMed Candidate Limit */}
-          <div>
-            <label style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '8px', fontWeight: 600 }}>
-              Max PubMed Articles ({maxResults})
-            </label>
-            <input
-              type="range"
-              min="10"
-              max="50"
-              step="5"
-              value={maxResults}
-              onChange={(e) => setMaxResults(Number(e.target.value))}
-              style={{ width: '100%', accentColor: 'var(--cyan-bright)' }}
-            />
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-              <span>10 papers</span>
-              <span>30 (Recommended)</span>
-              <span>50 papers</span>
             </div>
           </div>
 

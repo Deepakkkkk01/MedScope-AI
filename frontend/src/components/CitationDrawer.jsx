@@ -46,9 +46,12 @@ export default function CitationDrawer({ pmid, article, onClose }) {
       >
         {/* Close & Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             <span className="pmid-badge" style={{ fontSize: '0.9rem', padding: '4px 10px' }}>
               PMID: {article.pmid}
+            </span>
+            <span className="badge badge-cyan">
+              {article.alignment_tier || 'Direct Evidence'}
             </span>
             <span className="badge badge-emerald">
               {article.study_design}
@@ -78,6 +81,23 @@ export default function CitationDrawer({ pmid, article, onClose }) {
           {article.title}
         </h3>
 
+        {/* Ranking Rationale Box */}
+        {article.ranking_rationale && (
+          <div style={{
+            background: 'rgba(6, 182, 212, 0.08)',
+            border: '1px solid rgba(6, 182, 212, 0.25)',
+            borderRadius: '10px',
+            padding: '1rem',
+            marginBottom: '1.25rem',
+            fontSize: '0.85rem'
+          }}>
+            <strong style={{ color: 'var(--cyan-bright)', display: 'block', marginBottom: '4px', fontSize: '0.75rem', textTransform: 'uppercase' }}>
+              Neural Ranking Rationale:
+            </strong>
+            <span style={{ color: '#e2e8f0', lineHeight: 1.5 }}>{article.ranking_rationale}</span>
+          </div>
+        )}
+
         {/* Metadata Details */}
         <div style={{
           background: 'rgba(0, 0, 0, 0.3)',
@@ -96,7 +116,7 @@ export default function CitationDrawer({ pmid, article, onClose }) {
             {article.pub_year && <span style={{ color: 'var(--text-muted)' }}>({article.pub_year})</span>}
           </div>
 
-          {article.authors.length > 0 && (
+          {article.authors && article.authors.length > 0 && (
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', color: 'var(--text-secondary)' }}>
               <Users size={15} style={{ flexShrink: 0, marginTop: '2px' }} />
               <span>{article.authors.join(', ')}</span>
@@ -184,7 +204,7 @@ export default function CitationDrawer({ pmid, article, onClose }) {
             maxHeight: '350px',
             overflowY: 'auto'
           }}>
-            {Object.keys(article.abstract_structured).length > 0 ? (
+            {article.abstract_structured && Object.keys(article.abstract_structured).length > 0 ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {Object.entries(article.abstract_structured).map(([sec, txt]) => (
                   <div key={sec}>
@@ -204,7 +224,7 @@ export default function CitationDrawer({ pmid, article, onClose }) {
         {/* Action Button */}
         <div style={{ marginTop: 'auto', paddingTop: '1rem', borderTop: '1px solid var(--border-subtle)' }}>
           <a
-            href={article.url}
+            href={article.url || `https://pubmed.ncbi.nlm.nih.gov/${article.pmid}/`}
             target="_blank"
             rel="noopener noreferrer"
             style={{
