@@ -1,29 +1,26 @@
 import React, { useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
 import QueryBar from './components/QueryBar';
-import PipelineStepper from './components/PipelineStepper';
 import GroundedSummary from './components/GroundedSummary';
 import EvidenceMatrix from './components/EvidenceMatrix';
 import PaperCard from './components/PaperCard';
 import CitationDrawer from './components/CitationDrawer';
 import { searchBiomedicalEvidence, checkHealth, getSampleQueries } from './services/api';
-import { Sparkles, FileText, Database, ShieldCheck, Activity, AlertCircle, RefreshCw, Layers } from 'lucide-react';
+import { AlertCircle, RefreshCw, FileText, Table, BookOpen } from 'lucide-react';
 
 export default function App() {
-  const [health, setHealth] = useState(null);
   const [sampleQueries, setSampleQueries] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [lastParams, setLastParams] = useState(null);
   const [results, setResults] = useState(null);
-  const [activeTab, setActiveTab] = useState('synthesis'); // 'synthesis' | 'literature'
+  const [activeTab, setActiveTab] = useState('synthesis'); // 'synthesis' | 'matrix' | 'literature'
   const [selectedPmid, setSelectedPmid] = useState(null);
   const [selectedArticle, setSelectedArticle] = useState(null);
 
   useEffect(() => {
-    // Load initial health and sample queries
-    checkHealth().then(setHealth).catch(err => console.warn('Backend offline:', err));
-    getSampleQueries().then(setSampleQueries).catch(err => console.warn('Sample queries failed:', err));
+    checkHealth().catch((err) => console.warn('Backend health check:', err));
+    getSampleQueries().then(setSampleQueries).catch((err) => console.warn('Sample queries:', err));
   }, []);
 
   const handleSearch = async (searchParams) => {
@@ -36,7 +33,7 @@ export default function App() {
       setActiveTab('synthesis');
     } catch (err) {
       console.error('Search error:', err);
-      setError(err.detail || err.message || 'An error occurred during evidence synthesis.');
+      setError(err.detail || err.message || 'An error occurred during evidence search.');
     } finally {
       setIsLoading(false);
     }
@@ -50,7 +47,7 @@ export default function App() {
 
   const handlePmidClick = (pmid) => {
     if (!results) return;
-    const found = results.articles.find(a => a.pmid === pmid);
+    const found = results.articles?.find((a) => a.pmid === pmid);
     if (found) {
       setSelectedArticle(found);
       setSelectedPmid(pmid);
@@ -63,32 +60,31 @@ export default function App() {
   };
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <Navbar health={health} />
+    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg-app)' }}>
+      <Navbar />
 
-      <main style={{ flex: 1, maxWidth: '1440px', width: '100%', margin: '0 auto', padding: '2rem' }}>
-        {/* Top Hero / Search */}
-        <section style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
+      <main style={{ flex: 1, maxWidth: '1100px', width: '100%', margin: '0 auto', padding: '2.5rem 1.5rem' }}>
+        {/* 1. MedScope AI Title & 2. Subtitle */}
+        <section style={{ textAlign: 'center', marginBottom: results ? '2rem' : '3.5rem', marginTop: results ? '0' : '2rem' }}>
           <h1 style={{
-            fontSize: '2.6rem',
-            fontWeight: 800,
-            marginBottom: '0.75rem',
-            background: 'linear-gradient(135deg, #ffffff 30%, #38bdf8 70%, #818cf8 100%)',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent'
+            fontSize: '2.25rem',
+            fontWeight: 700,
+            color: 'var(--text-primary)',
+            marginBottom: '0.4rem',
+            letterSpacing: '-0.02em'
           }}>
-            Biomedical GenAI Research Assistant
+            MedScope AI
           </h1>
           <p style={{
-            fontSize: '1.05rem',
-            color: 'var(--text-secondary)',
-            maxWidth: '750px',
-            margin: '0 auto 2rem auto',
-            lineHeight: 1.6
+            fontSize: '1rem',
+            color: 'var(--text-muted)',
+            marginBottom: '1.75rem',
+            fontWeight: 400
           }}>
-            Ask any clinical question to retrieve live PubMed literature, rerank with MedCPT neural encoders, and generate citation-grounded evidence syntheses.
+            AI-powered Biomedical Research Assistant
           </p>
 
+          {/* 3. One Search Input & 4. Search/Synthesize Button */}
           <QueryBar
             onSearch={handleSearch}
             isLoading={isLoading}
@@ -96,125 +92,130 @@ export default function App() {
           />
         </section>
 
-        {/* Error Notification with 1-Click Retry */}
+        {/* Error Notification */}
         {error && (
           <div style={{
-            background: 'rgba(239, 68, 68, 0.12)',
+            backgroundColor: 'var(--accent-red-subtle)',
             border: '1px solid rgba(239, 68, 68, 0.3)',
-            borderRadius: '12px',
-            padding: '1rem 1.5rem',
+            borderRadius: 'var(--radius-md)',
+            padding: '0.85rem 1.25rem',
             color: '#fca5a5',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '12px',
-            marginBottom: '2rem',
+            marginBottom: '1.5rem',
             flexWrap: 'wrap'
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <AlertCircle size={20} color="#f87171" style={{ flexShrink: 0 }} />
-              <span style={{ fontSize: '0.92rem' }}>{error}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <AlertCircle size={18} color="#ef4444" style={{ flexShrink: 0 }} />
+              <span style={{ fontSize: '0.88rem' }}>{error}</span>
             </div>
             {lastParams && (
               <button
+                type="button"
                 onClick={handleRetry}
                 disabled={isLoading}
-                style={{
-                  background: 'rgba(239, 68, 68, 0.2)',
-                  border: '1px solid rgba(239, 68, 68, 0.4)',
-                  color: '#ffffff',
-                  borderRadius: '8px',
-                  padding: '6px 14px',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  transition: 'all 0.15s ease'
-                }}
+                className="btn-secondary"
+                style={{ fontSize: '0.78rem', padding: '4px 10px' }}
               >
-                <RefreshCw size={14} />
-                <span>Retry Query</span>
+                <RefreshCw size={12} />
+                <span>Retry</span>
               </button>
             )}
           </div>
         )}
 
-        {/* Pipeline Execution Stepper */}
-        {(isLoading || results) && (
-          <PipelineStepper
-            metrics={results?.metrics}
-            isLoading={isLoading}
-          />
+        {/* Loading State */}
+        {isLoading && (
+          <div style={{
+            textAlign: 'center',
+            padding: '3rem 1rem',
+            color: 'var(--text-muted)'
+          }}>
+            <div className="spinner" style={{ width: '28px', height: '28px', margin: '0 auto 1rem auto', borderColor: 'rgba(56, 189, 248, 0.2)', borderTopColor: 'var(--accent-cyan)' }} />
+            <p style={{ fontSize: '0.92rem', color: 'var(--text-secondary)' }}>
+              Retrieving literature from PubMed and reranking with MedCPT...
+            </p>
+          </div>
         )}
 
-        {/* Results Presentation */}
+        {/* 5. Results Section */}
         {results && !isLoading && (
-          <section style={{ marginTop: '2rem' }}>
-            {/* View Tabs */}
+          <section style={{ marginTop: '1.5rem' }}>
+            {/* View Switcher Tabs */}
             <div style={{
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'space-between',
               borderBottom: '1px solid var(--border-subtle)',
-              marginBottom: '1.5rem',
-              flexWrap: 'wrap',
-              gap: '1rem'
+              marginBottom: '1.25rem',
+              gap: '0.5rem'
             }}>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <button
-                  onClick={() => setActiveTab('synthesis')}
-                  style={{
-                    background: activeTab === 'synthesis' ? 'rgba(6, 182, 212, 0.15)' : 'transparent',
-                    border: 'none',
-                    borderBottom: activeTab === 'synthesis' ? '2px solid var(--cyan-bright)' : '2px solid transparent',
-                    color: activeTab === 'synthesis' ? 'var(--cyan-bright)' : 'var(--text-secondary)',
-                    padding: '10px 16px',
-                    fontWeight: 600,
-                    fontSize: '0.95rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px'
-                  }}
-                >
-                  <Sparkles size={16} />
-                  <span>Evidence Synthesis & Matrix</span>
-                </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('synthesis')}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  borderBottom: activeTab === 'synthesis' ? '2px solid var(--accent-cyan)' : '2px solid transparent',
+                  color: activeTab === 'synthesis' ? 'var(--text-primary)' : 'var(--text-muted)',
+                  padding: '0.65rem 1rem',
+                  fontWeight: 600,
+                  fontSize: '0.9rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <FileText size={15} />
+                <span>Synthesis</span>
+              </button>
 
-                <button
-                  onClick={() => setActiveTab('literature')}
-                  style={{
-                    background: activeTab === 'literature' ? 'rgba(6, 182, 212, 0.15)' : 'transparent',
-                    border: 'none',
-                    borderBottom: activeTab === 'literature' ? '2px solid var(--cyan-bright)' : '2px solid transparent',
-                    color: activeTab === 'literature' ? 'var(--cyan-bright)' : 'var(--text-secondary)',
-                    padding: '10px 16px',
-                    fontWeight: 600,
-                    fontSize: '0.95rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px'
-                  }}
-                >
-                  <Database size={16} />
-                  <span>Reranked Literature ({results.articles.length})</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('matrix')}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  borderBottom: activeTab === 'matrix' ? '2px solid var(--accent-cyan)' : '2px solid transparent',
+                  color: activeTab === 'matrix' ? 'var(--text-primary)' : 'var(--text-muted)',
+                  padding: '0.65rem 1rem',
+                  fontWeight: 600,
+                  fontSize: '0.9rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <Table size={15} />
+                <span>Evidence Matrix</span>
+              </button>
 
-              {/* Concepts Tags */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                {results.concepts?.mesh_terms?.map((mesh, idx) => (
-                  <span key={idx} className="badge badge-cyan" style={{ fontSize: '0.7rem' }}>
-                    MeSH: {mesh}
-                  </span>
-                ))}
-              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('literature')}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  borderBottom: activeTab === 'literature' ? '2px solid var(--accent-cyan)' : '2px solid transparent',
+                  color: activeTab === 'literature' ? 'var(--text-primary)' : 'var(--text-muted)',
+                  padding: '0.65rem 1rem',
+                  fontWeight: 600,
+                  fontSize: '0.9rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                <BookOpen size={15} />
+                <span>Sources ({results.articles?.length || 0})</span>
+              </button>
             </div>
 
-            {/* Tab 1: Synthesis & Evidence Matrix */}
+            {/* Tab 1: Synthesis */}
             {activeTab === 'synthesis' && (
               <div>
                 <GroundedSummary
@@ -226,7 +227,7 @@ export default function App() {
                   onPmidClick={handlePmidClick}
                 />
 
-                {results.articles.length > 0 && (
+                {results.articles && results.articles.length > 0 && (
                   <EvidenceMatrix
                     articles={results.articles}
                     onPmidClick={handlePmidClick}
@@ -235,8 +236,16 @@ export default function App() {
               </div>
             )}
 
-            {/* Tab 2: Literature Cards */}
-            {activeTab === 'literature' && (
+            {/* Tab 2: Evidence Matrix */}
+            {activeTab === 'matrix' && results.articles && (
+              <EvidenceMatrix
+                articles={results.articles}
+                onPmidClick={handlePmidClick}
+              />
+            )}
+
+            {/* Tab 3: Literature Sources */}
+            {activeTab === 'literature' && results.articles && (
               <div>
                 {results.articles.map((art) => (
                   <PaperCard
@@ -247,73 +256,6 @@ export default function App() {
                 ))}
               </div>
             )}
-          </section>
-        )}
-
-        {/* Empty State Showcase */}
-        {!results && !isLoading && (
-          <section style={{
-            marginTop: '3rem',
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-            gap: '1.5rem'
-          }}>
-            <div className="glass-panel" style={{ padding: '1.5rem' }}>
-              <div style={{
-                width: '42px',
-                height: '42px',
-                borderRadius: '10px',
-                background: 'rgba(6, 182, 212, 0.15)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: '1rem'
-              }}>
-                <Database size={22} color="var(--cyan-bright)" />
-              </div>
-              <h3 style={{ fontSize: '1.1rem', marginBottom: '0.5rem' }}>Live NCBI PubMed Retrieval</h3>
-              <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                Directly fetches peer-reviewed articles using NCBI E-utilities with automatic MeSH entity expansion and structured XML extraction.
-              </p>
-            </div>
-
-            <div className="glass-panel" style={{ padding: '1.5rem' }}>
-              <div style={{
-                width: '42px',
-                height: '42px',
-                borderRadius: '10px',
-                background: 'rgba(99, 102, 241, 0.15)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: '1rem'
-              }}>
-                <Sparkles size={22} color="var(--indigo-bright)" />
-              </div>
-              <h3 style={{ fontSize: '1.1rem', marginBottom: '0.5rem' }}>MedCPT Neural Reranking</h3>
-              <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                Dual-stage neural ranking with NCBI MedCPT Bi-Encoder semantic vector search and Cross-Encoder fine-grained pair scoring.
-              </p>
-            </div>
-
-            <div className="glass-panel" style={{ padding: '1.5rem' }}>
-              <div style={{
-                width: '42px',
-                height: '42px',
-                borderRadius: '10px',
-                background: 'rgba(16, 185, 129, 0.15)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: '1rem'
-              }}>
-                <ShieldCheck size={22} color="var(--emerald-bright)" />
-              </div>
-              <h3 style={{ fontSize: '1.1rem', marginBottom: '0.5rem' }}>Citation-Grounded Synthesis</h3>
-              <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                RAG synthesis strictly constrained to extracted evidence units with verified, clickable [PMID:XXXXXX] badges linking each claim to its primary source.
-              </p>
-            </div>
           </section>
         )}
       </main>
@@ -327,18 +269,17 @@ export default function App() {
         />
       )}
 
-      {/* Footer */}
+      {/* Clean Minimal Academic Footer */}
       <footer style={{
         borderTop: '1px solid var(--border-subtle)',
-        padding: '1.5rem 2rem',
+        padding: '1.25rem 1.5rem',
         textAlign: 'center',
-        fontSize: '0.8rem',
-        color: 'var(--text-muted)',
-        marginTop: '3rem'
+        fontSize: '0.78rem',
+        color: 'var(--text-faint)',
+        marginTop: 'auto'
       }}>
-        <p>MedScope 2.0 • Biomedical GenAI Research Assistant • Grounded in NCBI PubMed & MedCPT Neural Architecture</p>
+        <p>MedScope AI — Biomedical Research Assistant</p>
       </footer>
     </div>
   );
 }
-
